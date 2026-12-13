@@ -1,19 +1,30 @@
 // Trip JSON format (see SCHEMA.md). Pure module: no DOM, works in browser and Node.
+// A file is a collection of trips. A legacy single-trip file is still accepted and wrapped.
 export const FORMAT = "roadtrip-map";
-export const VERSION = 1;
+export const VERSION = 2;
+export const PALETTE = ["#e3b23c", "#7fc6ff", "#5fd38d", "#ff6b5b", "#c79bff", "#f2a65a", "#ff8ad4", "#9ad1d4"];
 
 let _n = 0;
 export const newId = (p = "id") => p + "_" + Date.now().toString(36) + (_n++).toString(36);
 
-export function emptyTrip() {
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export function emptyTrip(index = 0) {
   return {
-    format: FORMAT, version: VERSION, title: "Untitled road trip",
+    id: newId("t"),
+    title: "Untitled road trip",
+    color: PALETTE[index % PALETTE.length],
     stops: [], legs: [],
     routing: { provider: "osrm", profile: "driving", server: "https://router.project-osrm.org" },
-    map: { basemap: "dark" },
     callouts: { enabled: true, items: [] },
     extensions: {}
   };
+}
+
+export function emptyCollection() {
+  const t = emptyTrip(0);
+  return { format: FORMAT, version: VERSION, active: t.id, view: "focus", map: { basemap: "dark" }, trips: [t] };
 }
 
 const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n)) throw new Error(name + " must be a number"); return n; };
@@ -23,16 +34,22 @@ function latlon(o, where) {
   return { lat: +lat.toFixed(6), lon: +lon.toFixed(6) };
 }
 
-// Accepts a loose object (from a file or an agent) and returns a clean, complete trip.
-// Throws Error with a readable message when the input can't be used.
-export function normalizeTrip(input) {
+// One trip (no collection wrapper). Accepts a legacy v1 document or a trip inside a collection.
+export function normalizeTrip(input, index = 0) {
   if (typeof input === "string") input = JSON.parse(input);
   if (!input || typeof input !== "object") throw new Error("trip must be a JSON object");
   if (input.format && input.format !== FORMAT) throw new Error("format must be '" + FORMAT + "'");
-  if (input.version && input.version > VERSION) throw new Error("trip version " + input.version + " is newer than this app (" + VERSION + ")");
-  const t = emptyTrip();
-  t.title = String(input.title || t.title);
+  if (Array.isArray(input.trips)) throw new Error("expected a single trip");
   if (!Array.isArray(input.stops)) throw new Error("stops must be an array");
+  const t = emptyTrip(index);
+  if (input.id) t.id = String(input.id);
+  t.title = String(input.title || t.title);
+  if (COLOR_RE.test(String(input.color || ""))) t.color = String(input.color);
+  const srcDates = input.dates && typeof input.dates === "object" ? input.dates : {};
+  const dates = {};
+  if (DATE_RE.test(srcDates.start || "")) dates.start = srcDates.start;
+  if (DATE_RE.test(srcDates.end || "")) dates.end = srcDates.end;
+  if (dates.start || dates.end) t.dates = dates;
   const ids = new Set();
   t.stops = input.stops.map((s, i) => {
     const id = String(s.id || ("s" + (i + 1)));
@@ -51,7 +68,6 @@ export function normalizeTrip(input) {
   }
   t.legs = buildLegs(t.stops, given, true);
   if (input.routing) Object.assign(t.routing, pick(input.routing, ["provider", "profile", "server"]));
-  if (input.map) Object.assign(t.map, input.map);
   if (input.callouts) {
     const c = Array.isArray(input.callouts) ? { items: input.callouts } : input.callouts;
     t.callouts.enabled = c.enabled !== false;
@@ -59,6 +75,31 @@ export function normalizeTrip(input) {
   }
   if (input.extensions && typeof input.extensions === "object") t.extensions = input.extensions;
   return t;
+}
+
+// Collection, or a legacy single-trip file wrapped into one.
+export function normalizeCollection(input) {
+  if (typeof input === "string") input = JSON.parse(input);
+  if (!input || typeof input !== "object") throw new Error("collection must be a JSON object");
+  if (!Array.isArray(input.trips)) {
+    const trip = normalizeTrip(input);
+    const basemap = input.map && input.map.basemap ? String(input.map.basemap) : "dark";
+    return { format: FORMAT, version: VERSION, active: trip.id, view: "focus", map: { basemap }, trips: [trip] };
+  }
+  if (input.format && input.format !== FORMAT) throw new Error("format must be '" + FORMAT + "'");
+  if (input.version && input.version > VERSION) throw new Error("collection version " + input.version + " is newer than this app (" + VERSION + ")");
+  if (!input.trips.length) throw new Error("trips must be a non-empty array");
+  const seen = new Set();
+  const trips = input.trips.map((raw, i) => {
+    const t = normalizeTrip(raw, i);
+    if (seen.has(t.id)) t.id = newId("t");
+    seen.add(t.id);
+    return t;
+  });
+  const active = trips.some(t => t.id === input.active) ? String(input.active) : trips[0].id;
+  const view = input.view === "all" ? "all" : "focus";
+  const basemap = input.map && input.map.basemap ? String(input.map.basemap) : "dark";
+  return { format: FORMAT, version: VERSION, active, view, map: { basemap }, trips };
 }
 
 export function normalizeCallout(it, i = 0) {
@@ -102,7 +143,23 @@ export function legKey(trip, i) {
   return [s, ...l.via, e].map(p => p.lat.toFixed(5) + "," + p.lon.toFixed(5)).join(";") + "|" + trip.routing.provider + "|" + trip.routing.profile;
 }
 
-export function serializeTrip(trip) { return JSON.stringify(trip, null, 2); }
+export function serializeTrip(trip) {
+  const out = {
+    id: trip.id, title: trip.title, color: trip.color,
+    stops: trip.stops, legs: trip.legs, routing: trip.routing, callouts: trip.callouts
+  };
+  if (trip.dates && (trip.dates.start || trip.dates.end)) out.dates = { ...trip.dates };
+  if (trip.extensions && Object.keys(trip.extensions).length) out.extensions = trip.extensions;
+  return JSON.stringify(out, null, 2);
+}
+
+export function serializeCollection(col) {
+  const trips = col.trips.map(t => JSON.parse(serializeTrip(t)));
+  return JSON.stringify({
+    format: FORMAT, version: VERSION, active: col.active, view: col.view === "all" ? "all" : "focus",
+    map: { basemap: (col.map && col.map.basemap) || "dark" }, trips
+  }, null, 2);
+}
 
 // Google encoded polyline, precision 5. coords: [[lon,lat],...]
 export function encodePolyline(coords, precision = 5) {

@@ -13,6 +13,12 @@
 <body>
 <aside id="side">
   <header>
+    <div class="row small trip-tools">
+      <h3>Trips</h3>
+      <button id="addTrip" type="button">Add trip</button>
+      <button id="viewAll" type="button">Show all</button>
+    </div>
+    <ul id="tripList"></ul>
     <input id="title" aria-label="Trip title">
     <div class="row small">
       <button id="exampleBtn">Example</button><button id="newBtn">New</button>
@@ -24,14 +30,19 @@
 
   <section>
     <h3>Stops</h3>
-    <div class="row"><input id="search" placeholder="Search a place, press Enter"><button id="searchBtn">Add</button></div>
-    <ul id="results"></ul>
+    <div class="row">
+      <div class="search-wrap">
+        <input id="search" placeholder="Search a place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off">
+        <ul id="results" role="listbox"></ul>
+      </div>
+      <button id="searchBtn" type="button">Add</button>
+    </div>
     <div class="row small modes">Map click adds:
       <button data-mode="stop">Stop</button><button data-mode="via">Route point</button><button data-mode="none">Nothing</button>
     </div>
     <ul id="stops"></ul>
     <p id="totals" class="muted"></p>
-    <p class="hint">Route points bend a leg onto the road you actually took. Drag any point to move it; click a route point to remove it. <button id="rerouteBtn" class="link">Re-route all</button></p>
+    <p class="hint">Drag stops to reorder. Route points bend a leg onto the road you actually took. Drag a point to move it; click a route point to remove it. <button id="rerouteBtn" class="link">Re-route all</button></p>
   </section>
 
   <section>
@@ -55,11 +66,12 @@
       <button id="coAdd" class="primary">Add callout</button>
     </details>
   </section>
-  <footer class="muted">Routing: OSRM demo · Search: Nominatim · Data © OpenStreetMap contributors. Trip JSON format: <a href="SCHEMA.md" target="_blank">SCHEMA.md</a></footer>
+  <footer class="muted">Routing: OSRM demo · Search: Photon · Reverse: Nominatim · Data © OpenStreetMap contributors. Trip JSON format: <a href="SCHEMA.md" target="_blank">SCHEMA.md</a></footer>
 </aside>
 <main id="map"></main>
 <div id="status" role="status"></div>
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/sortable/Sortable.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

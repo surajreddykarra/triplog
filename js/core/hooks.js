@@ -1,7 +1,9 @@
 // Tiny event bus + plugin registry. Later layers (animation, video) plug in here.
 // Events emitted by the app:
-//   trip:loaded    (trip)                 after import / example load
+//   trip:loaded    (trip)                 after import / example load (the active trip)
 //   trip:changed   (trip)                 any edit (stops, via, callouts, basemap, title)
+//   trip:activated (trip)                 the edited trip changed
+//   collection:changed (collection)       trips added, removed, renamed, or reordered
 //   route:updated  ({trip, legs})         legs = [{coords:[[lon,lat]], distance_m, duration_s}]
 //   basemap:changed(id)
 //   callouts:changed(trip.callouts)

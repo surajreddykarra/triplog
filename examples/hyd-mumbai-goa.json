@@ -1,90 +1,110 @@
 {
   "format": "roadtrip-map",
-  "version": 1,
-  "title": "Hyderabad → Mumbai → Goa",
-  "stops": [
+  "version": 2,
+  "active": "west-2026",
+  "view": "all",
+  "map": { "basemap": "dark" },
+  "trips": [
     {
-      "id": "hyd",
-      "name": "Hyderabad",
-      "lat": 17.385,
-      "lon": 78.4867
-    },
-    {
-      "id": "bom",
-      "name": "Mumbai",
-      "lat": 19.076,
-      "lon": 72.8777,
-      "stay_nights": 2
-    },
-    {
-      "id": "goa",
-      "name": "Panaji, Goa",
-      "lat": 15.4909,
-      "lon": 73.8278
-    }
-  ],
-  "legs": [
-    {
-      "from": "hyd",
-      "to": "bom",
-      "via": []
-    },
-    {
-      "from": "bom",
-      "to": "goa",
-      "via": []
-    }
-  ],
-  "routing": {
-    "provider": "osrm",
-    "profile": "driving",
-    "server": "https://router.project-osrm.org"
-  },
-  "map": {
-    "basemap": "dark"
-  },
-  "callouts": {
-    "enabled": true,
-    "items": [
-      {
-        "id": "hussain-sagar",
-        "kind": "lake",
-        "title": "Hussain Sagar",
-        "caption": "Start by the big lake",
-        "lat": 17.4239,
-        "lon": 78.4738,
-        "visible": true,
-        "source": "example",
-        "wikidata": "Q3275994",
-        "wikipedia": "https://en.wikipedia.org/wiki/Hussain_Sagar",
-        "image": {
-          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG/500px-View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG",
-          "credit": "Adityamadhav83 / Wikimedia Commons",
-          "license": "CC BY-SA 3.0",
-          "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
-          "source_url": "https://commons.wikimedia.org/wiki/File:View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG"
-        }
-      },
-      {
-        "id": "western-ghats",
-        "kind": "mountain_range",
-        "title": "Western Ghats",
-        "caption": "Climbing the Sahyadris at Bhor Ghat",
-        "lat": 18.7667,
-        "lon": 73.3667,
-        "visible": true,
-        "source": "example",
-        "wikidata": "Q4527",
-        "wikipedia": "https://en.wikipedia.org/wiki/Western_Ghats",
-        "image": {
-          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Naikolli_Mala_near_Anamudi.jpg/500px-Naikolli_Mala_near_Anamudi.jpg",
-          "credit": "Arunguy2002 / Wikimedia Commons",
-          "license": "CC BY-SA 3.0",
-          "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
-          "source_url": "https://commons.wikimedia.org/wiki/File:Naikolli_Mala_near_Anamudi.jpg"
-        }
+      "id": "west-2026",
+      "title": "Hyderabad → Mumbai → Goa",
+      "color": "#e3b23c",
+      "dates": { "start": "2026-01-10", "end": "2026-01-18" },
+      "stops": [
+        { "id": "hyd", "name": "Hyderabad", "lat": 17.385, "lon": 78.4867 },
+        { "id": "bom", "name": "Mumbai", "lat": 19.076, "lon": 72.8777, "stay_nights": 2 },
+        { "id": "goa", "name": "Panaji, Goa", "lat": 15.4909, "lon": 73.8278 }
+      ],
+      "legs": [
+        { "from": "hyd", "to": "bom", "via": [] },
+        { "from": "bom", "to": "goa", "via": [] }
+      ],
+      "routing": { "provider": "osrm", "profile": "driving", "server": "https://router.project-osrm.org" },
+      "callouts": {
+        "enabled": true,
+        "items": [
+          {
+            "id": "hussain-sagar",
+            "kind": "lake",
+            "title": "Hussain Sagar",
+            "caption": "Start by the big lake",
+            "lat": 17.4239,
+            "lon": 78.4738,
+            "visible": true,
+            "source": "example",
+            "wikidata": "Q3275994",
+            "wikipedia": "https://en.wikipedia.org/wiki/Hussain_Sagar",
+            "image": {
+              "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG/500px-View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG",
+              "credit": "Adityamadhav83 / Wikimedia Commons",
+              "license": "CC BY-SA 3.0",
+              "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+              "source_url": "https://commons.wikimedia.org/wiki/File:View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG"
+            }
+          },
+          {
+            "id": "western-ghats",
+            "kind": "mountain_range",
+            "title": "Western Ghats",
+            "caption": "Climbing the Sahyadris at Bhor Ghat",
+            "lat": 18.7667,
+            "lon": 73.3667,
+            "visible": true,
+            "source": "example",
+            "wikidata": "Q4527",
+            "wikipedia": "https://en.wikipedia.org/wiki/Western_Ghats",
+            "image": {
+              "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Naikolli_Mala_near_Anamudi.jpg/500px-Naikolli_Mala_near_Anamudi.jpg",
+              "credit": "Arunguy2002 / Wikimedia Commons",
+              "license": "CC BY-SA 3.0",
+              "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+              "source_url": "https://commons.wikimedia.org/wiki/File:Naikolli_Mala_near_Anamudi.jpg"
+            }
+          }
+        ]
       }
-    ]
-  },
-  "extensions": {}
+    },
+    {
+      "id": "rajasthan-2019",
+      "title": "Delhi → Udaipur",
+      "color": "#7fc6ff",
+      "dates": { "start": "2019-11-02", "end": "2019-11-09" },
+      "stops": [
+        { "id": "del", "name": "Delhi", "lat": 28.6139, "lon": 77.209 },
+        { "id": "agr", "name": "Agra", "lat": 27.1767, "lon": 78.0081 },
+        { "id": "jai", "name": "Jaipur", "lat": 26.9124, "lon": 75.7873 },
+        { "id": "uda", "name": "Udaipur", "lat": 24.5854, "lon": 73.7125 }
+      ],
+      "legs": [
+        { "from": "del", "to": "agr", "via": [] },
+        { "from": "agr", "to": "jai", "via": [] },
+        { "from": "jai", "to": "uda", "via": [] }
+      ],
+      "routing": { "provider": "osrm", "profile": "driving", "server": "https://router.project-osrm.org" },
+      "callouts": {
+        "enabled": true,
+        "items": [
+          {
+            "id": "taj-mahal",
+            "kind": "monument",
+            "title": "Taj Mahal",
+            "caption": "A sunrise stop in Agra",
+            "lat": 27.1751,
+            "lon": 78.0421,
+            "visible": true,
+            "source": "example",
+            "wikidata": "Q9141",
+            "wikipedia": "https://en.wikipedia.org/wiki/Taj_Mahal",
+            "image": {
+              "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/500px-Taj_Mahal_%28Edited%29.jpeg",
+              "credit": "Kristian Bertel / Wikimedia Commons",
+              "license": "CC BY-SA 4.0",
+              "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+              "source_url": "https://commons.wikimedia.org/wiki/File:Taj_Mahal_(Edited).jpeg"
+            }
+          }
+        ]
+      }
+    }
+  ]
 }
