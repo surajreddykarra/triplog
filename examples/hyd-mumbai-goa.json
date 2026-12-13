@@ -1,0 +1,90 @@
+{
+  "format": "roadtrip-map",
+  "version": 1,
+  "title": "Hyderabad → Mumbai → Goa",
+  "stops": [
+    {
+      "id": "hyd",
+      "name": "Hyderabad",
+      "lat": 17.385,
+      "lon": 78.4867
+    },
+    {
+      "id": "bom",
+      "name": "Mumbai",
+      "lat": 19.076,
+      "lon": 72.8777,
+      "stay_nights": 2
+    },
+    {
+      "id": "goa",
+      "name": "Panaji, Goa",
+      "lat": 15.4909,
+      "lon": 73.8278
+    }
+  ],
+  "legs": [
+    {
+      "from": "hyd",
+      "to": "bom",
+      "via": []
+    },
+    {
+      "from": "bom",
+      "to": "goa",
+      "via": []
+    }
+  ],
+  "routing": {
+    "provider": "osrm",
+    "profile": "driving",
+    "server": "https://router.project-osrm.org"
+  },
+  "map": {
+    "basemap": "dark"
+  },
+  "callouts": {
+    "enabled": true,
+    "items": [
+      {
+        "id": "hussain-sagar",
+        "kind": "lake",
+        "title": "Hussain Sagar",
+        "caption": "Start by the big lake",
+        "lat": 17.4239,
+        "lon": 78.4738,
+        "visible": true,
+        "source": "example",
+        "wikidata": "Q3275994",
+        "wikipedia": "https://en.wikipedia.org/wiki/Hussain_Sagar",
+        "image": {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG/500px-View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG",
+          "credit": "Adityamadhav83 / Wikimedia Commons",
+          "license": "CC BY-SA 3.0",
+          "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:View_of_Hussainsagar_on_a_rainy_day_from_Tankbund.JPG"
+        }
+      },
+      {
+        "id": "western-ghats",
+        "kind": "mountain_range",
+        "title": "Western Ghats",
+        "caption": "Climbing the Sahyadris at Bhor Ghat",
+        "lat": 18.7667,
+        "lon": 73.3667,
+        "visible": true,
+        "source": "example",
+        "wikidata": "Q4527",
+        "wikipedia": "https://en.wikipedia.org/wiki/Western_Ghats",
+        "image": {
+          "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/2b/Naikolli_Mala_near_Anamudi.jpg/500px-Naikolli_Mala_near_Anamudi.jpg",
+          "credit": "Arunguy2002 / Wikimedia Commons",
+          "license": "CC BY-SA 3.0",
+          "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+          "source_url": "https://commons.wikimedia.org/wiki/File:Naikolli_Mala_near_Anamudi.jpg"
+        }
+      }
+    ]
+  },
+  "extensions": {}
+}
