@@ -7,50 +7,57 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500&display=swap">
 <link rel="stylesheet" href="css/app.css">
 </head>
-<body>
+<body data-mode="stop">
 <aside id="side">
   <header>
-    <div class="row small trip-tools">
-      <h3>Trips</h3>
-      <button id="addTrip" type="button">Add trip</button>
+    <div class="switcher-top">
+      <span class="kicker">Trips</span>
       <button id="viewAll" type="button">Show all</button>
+      <button id="addTrip" type="button" title="Add trip" aria-label="Add trip">+</button>
     </div>
     <ul id="tripList"></ul>
     <input id="title" aria-label="Trip title">
-    <div class="row small">
-      <button id="exampleBtn">Example</button><button id="newBtn">New</button>
-      <button id="importBtn">Import</button><button id="pasteBtn">Paste</button>
-      <button id="exportBtn" class="primary">Export JSON</button><button id="copyBtn">Copy</button>
-      <input type="file" id="file" accept=".json,application/json" hidden>
+    <div class="summary-row">
+      <p id="totals" class="summary"></p>
+      <button id="copyBtn" type="button" title="Copy trip JSON" aria-label="Copy trip JSON">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3.5 10.5h-1a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+      </button>
+      <div id="menuWrap">
+        <button id="menuBtn" type="button" aria-haspopup="menu" aria-expanded="false" title="More">⋯</button>
+        <div id="menu" role="menu" hidden>
+          <button id="exampleBtn" type="button" role="menuitem">Example</button>
+          <button id="newBtn" type="button" role="menuitem">New</button>
+          <button id="importBtn" type="button" role="menuitem">Import</button>
+          <button id="pasteBtn" type="button" role="menuitem">Paste</button>
+          <button id="exportBtn" type="button" role="menuitem">Export JSON</button>
+        </div>
+      </div>
     </div>
+    <input type="file" id="file" accept=".json,application/json" hidden>
   </header>
 
-  <section>
-    <h3>Stops</h3>
-    <div class="row">
-      <div class="search-wrap">
-        <input id="search" placeholder="Search a place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off">
-        <ul id="results" role="listbox"></ul>
-      </div>
-      <button id="searchBtn" type="button">Add</button>
-    </div>
-    <div class="row small modes">Map click adds:
-      <button data-mode="stop">Stop</button><button data-mode="via">Route point</button><button data-mode="none">Nothing</button>
-    </div>
-    <ul id="stops"></ul>
-    <p id="totals" class="muted"></p>
-    <p class="hint">Drag stops to reorder. Route points bend a leg onto the road you actually took. Drag a point to move it; click a route point to remove it. <button id="rerouteBtn" class="link">Re-route all</button></p>
-  </section>
+  <div class="search-wrap">
+    <svg class="search-ico" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+    <input id="search" placeholder="Search a place" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="results" autocomplete="off">
+    <ul id="results" role="listbox"></ul>
+  </div>
 
-  <section>
-    <h3>Map style</h3>
+  <div class="list-tools">
+    <button id="viaToggle" type="button" class="on">Route points</button>
+    <button id="rerouteBtn" type="button" class="link">Re-route</button>
+  </div>
+  <ul id="stops"></ul>
+  <p class="hint">Drag a stop to reorder. Drag the route on the map to bend it.</p>
+
+  <section class="block">
+    <h3>Map</h3>
     <select id="basemap" aria-label="Basemap"></select>
   </section>
 
-  <section>
+  <section class="block">
     <h3><label><input type="checkbox" id="coMaster"> Photo callouts</label></h3>
     <ul id="coList"></ul>
     <div id="coProviders" class="row small"></div>
@@ -63,12 +70,18 @@
       <input id="cof-credit" placeholder="Photo credit">
       <input id="cof-license" placeholder="License (e.g. CC BY-SA 4.0)">
       <input id="cof-src" placeholder="Source page URL">
-      <button id="coAdd" class="primary">Add callout</button>
+      <button id="coAdd" class="primary" type="button">Add callout</button>
     </details>
   </section>
-  <footer class="muted">Routing: OSRM demo · Search: Photon · Reverse: Nominatim · Data © OpenStreetMap contributors. Trip JSON format: <a href="SCHEMA.md" target="_blank">SCHEMA.md</a></footer>
+  <footer class="muted">Routing: OSRM · Search: Photon · Reverse: Nominatim · © OpenStreetMap. <a href="SCHEMA.md" target="_blank">JSON format</a></footer>
 </aside>
 <main id="map"></main>
+<div id="mapTools" role="toolbar" aria-label="Map click">
+  <button type="button" data-mode="stop" class="on">Stop <kbd>1</kbd></button>
+  <button type="button" data-mode="via">Route point <kbd>2</kbd></button>
+  <button type="button" data-mode="none">Pan <kbd>Esc</kbd></button>
+</div>
+<div id="cursorRing"></div>
 <div id="status" role="status"></div>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/sortable/Sortable.min.js"></script>

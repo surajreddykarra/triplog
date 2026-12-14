@@ -3,7 +3,7 @@ import { createHooks, createPluginRegistry } from "./core/hooks.js";
 import { routers } from "./routing/index.js";
 import { geocoder, isAbortError } from "./geocode/index.js";
 import { basemaps } from "./map/basemaps.js";
-import { labelFontPx, labeledStopIndexes } from "./map/labels.js";
+import { pickVisibleLabels } from "./map/labels.js";
 import { createCalloutLayer } from "./callouts/layer.js";
 import { calloutProviders } from "./callouts/providers.js";
 import { planShots } from "./camera/shots.js";
@@ -21,8 +21,16 @@ let routeLegs = [];             // cache for the active trip (plugins / via plac
 let clickMode = "stop";        // "stop" | "via" | "callout" | "none"
 let pendingCallout = null;
 let sorter = null;
+let showVias = true;
+let shimmer = false;
+let hoverTripId = null;
+let hotStopId = null;
+let hotLegIndex = null;
+let legLines = [];
+let previewPin = null;
 
-const map = L.map("map", { zoomControl: true, worldCopyJump: true, preferCanvas: false }).setView([18.5, 76.5], 6);
+const map = L.map("map", { zoomControl: false, worldCopyJump: true, preferCanvas: false }).setView([18.5, 76.5], 6);
+L.control.zoom({ position: "topright" }).addTo(map);
 let baseLayer = null;
 const routeGroup = L.layerGroup().addTo(map);
 const markerGroup = L.layerGroup().addTo(map);
@@ -92,6 +100,7 @@ async function routeMany(trips) {
     failed += f;
   }
   if (seq !== routeSeq) return;
+  shimmer = false;
   drawAll();
   renderSidebar();
   renderCallouts();
@@ -104,54 +113,143 @@ function routeAll() { return routeMany([active()]); }
 // ---------- drawing ----------
 function drawAll() {
   routeGroup.clearLayers();
+  legLines = [];
   const trips = visibleTrips();
   const ordered = trips.filter(t => t.id !== active().id).concat([active()].filter(t => trips.includes(t)));
-  const casing = lightBase() ? "#ffffff" : "#000000";
+  const casingColor = lightBase() ? "#ffffff" : "#0b0c10";
   for (const t of ordered) {
     const legs = legCache.get(t.id) || [];
     const mine = t.id === active().id;
     legs.forEach((leg, i) => {
       if (!leg) return;
       const ll = leg.coords.map(([lon, lat]) => [lat, lon]);
-      L.polyline(ll, { color: casing, weight: mine ? 10 : 8, opacity: lightBase() ? 0.9 : 0.5, interactive: false }).addTo(routeGroup);
-      const line = L.polyline(ll, { color: t.color, weight: mine ? 5 : 3.5, opacity: mine ? 1 : 0.9, dashArray: leg.failed ? "6 6" : null, className: "route-line" + (leg.failed ? " failed" : "") });
-      if (mine) line.on("click", ev => { if (clickMode === "via") { L.DomEvent.stop(ev); addVia(ev.latlng, i); } });
-      line.addTo(routeGroup);
+      if (mine) L.polyline(ll, { color: casingColor, weight: 7, opacity: lightBase() ? 0.92 : 0.85, interactive: false }).addTo(routeGroup);
+      const line = L.polyline(ll, {
+        color: t.color,
+        weight: mine ? 4 : 2.5,
+        opacity: mine ? 1 : 0.3,
+        dashArray: leg.failed ? "6 6" : null,
+        className: "route-line" + (leg.failed ? " failed" : "")
+      }).addTo(routeGroup);
+      legLines.push({ tripId: t.id, index: i, line, mine });
+      if (mine) bindActiveLine(line, i, t.color);
+      else {
+        line.bindTooltip(t.title, { sticky: true, className: "trip-tip", opacity: 1 });
+        line.on("mouseover", () => { hoverTripId = t.id; applyPathStyles(); });
+        line.on("mouseout", () => { if (hoverTripId === t.id) { hoverTripId = null; applyPathStyles(); } });
+      }
     });
   }
+  applyPathStyles();
   drawMarkers();
 }
+function applyPathStyles() {
+  for (const l of legLines) {
+    const raised = !l.mine && hoverTripId === l.tripId;
+    let weight = l.mine ? 4 : 2.5;
+    let opacity = l.mine ? 1 : raised ? 0.8 : (collection.view === "all" ? 0.3 : 1);
+    if (l.mine && hotLegIndex != null) {
+      if (l.index === hotLegIndex) weight = 5.5;
+      else opacity = 0.28;
+    }
+    l.line.setStyle({ weight, opacity });
+    l.line.getElement()?.classList.toggle("flow", !!(l.mine && hotLegIndex === l.index && !l.line.options.dashArray));
+  }
+}
+function bindActiveLine(line, legIndex, color) {
+  line.on("mousedown", ev => {
+    L.DomEvent.stop(ev);
+    map.dragging.disable();
+    const p0 = map.latLngToContainerPoint(ev.latlng);
+    let moved = false;
+    const ghost = L.circleMarker(ev.latlng, { radius: 5, color, weight: 2, fillColor: "#111215", fillOpacity: 1, interactive: false }).addTo(map);
+    const move = e => {
+      if (p0.distanceTo(map.latLngToContainerPoint(e.latlng)) > 6) moved = true;
+      ghost.setLatLng(e.latlng);
+    };
+    let done = false;
+    const finish = latlng => {
+      if (done) return;
+      done = true;
+      map.dragging.enable();
+      map.off("mousemove", move);
+      map.off("mouseup", up);
+      ghost.remove();
+      if (latlng && (moved || clickMode === "via")) addVia(latlng, legIndex);
+    };
+    const up = e => finish(e.latlng);
+    map.on("mousemove", move);
+    map.on("mouseup", up);
+    window.addEventListener("mouseup", () => finish(ghost.getLatLng()), { once: true });
+  });
+}
+function labelPriority(endpoint, zoom) { return endpoint ? 0 : zoom >= 7 ? 1 : 4; }
 function drawMarkers() {
   markerGroup.clearLayers();
   const zoom = map.getZoom();
-  const px = labelFontPx(zoom);
   for (const t of visibleTrips()) {
     const mine = t.id === active().id;
-    const labeled = new Set(labeledStopIndexes(t.stops.length, zoom));
+    const n = t.stops.length;
     t.stops.forEach((s, i) => {
-      const show = labeled.has(i);
-      const kind = i === 0 ? "start" : i === t.stops.length - 1 ? "end" : "mid";
-      const html = '<div class="stop stop-' + kind + (show ? "" : " nolabel") + '" style="--c:' + t.color + ";--fs:" + px + 'px"><span>' + (i + 1) + "</span>" + (show ? "<b>" + esc(s.name) + "</b>" : "") + "</div>";
-      const marker = L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "stop-icon", html, iconSize: [0, 0] }), draggable: mine, title: s.name, zIndexOffset: mine ? 400 : 0 });
+      const endpoint = i === 0 || i === n - 1;
+      const pri = labelPriority(endpoint, zoom);
+      const hot = hotStopId === s.id;
+      const html = '<div class="stop' + (hot ? " hot force-label" : "") + '" data-id="' + esc(s.id) + '" style="--c:' + t.color + '"><span>' + (i + 1) + '</span><b class="stop-label" data-sid="' + esc(s.id) + '" data-pri="' + pri + '" data-end="' + (endpoint ? "1" : "0") + '">' + esc(titleCase(s.name)) + "</b></div>";
+      const marker = L.marker([s.lat, s.lon], { icon: L.divIcon({ className: "stop-icon", html, iconSize: [0, 0] }), draggable: mine, zIndexOffset: hot ? 900 : mine ? 400 : 100, keyboard: false });
+      marker.on("mouseover", () => setHot(s.id, true));
+      marker.on("mouseout", () => { if (hotStopId === s.id) setHot(null, false); });
       if (mine) marker.on("dragend", e => { const p = e.target.getLatLng(); s.lat = +p.lat.toFixed(6); s.lon = +p.lng.toFixed(6); changed(true); });
       else marker.on("click", () => setActive(t.id, true));
       marker.addTo(markerGroup);
     });
     t.legs.forEach(leg => leg.via.forEach((v, vi) => {
       const marker = L.marker([v.lat, v.lon], {
-        icon: L.divIcon({ className: "via-icon", html: '<div class="via"></div>', iconSize: [8, 8], iconAnchor: [4, 4] }),
-        draggable: mine, interactive: mine, keyboard: false, title: mine ? "Route point" : ""
+        icon: L.divIcon({ className: "via-icon" + (mine && clickMode === "via" ? " armed" : ""), html: '<div class="via" style="--c:' + t.color + '"></div>', iconSize: [8, 8], iconAnchor: [4, 4] }),
+        draggable: mine, interactive: mine, keyboard: false
       });
       if (mine) {
+        marker.on("mouseover", () => marker.getElement()?.classList.add("hot"));
+        marker.on("mouseout", () => marker.getElement()?.classList.remove("hot"));
         marker.on("dragend", e => { const p = e.target.getLatLng(); v.lat = +p.lat.toFixed(6); v.lon = +p.lng.toFixed(6); changed(true); });
-        marker.on("click", () => { if (confirm("Remove this route point?")) { leg.via.splice(vi, 1); changed(true); } });
+        marker.on("click", ev => { L.DomEvent.stopPropagation(ev); if (confirm("Remove this route point?")) { leg.via.splice(vi, 1); changed(true); } });
       }
       marker.addTo(markerGroup);
     }));
   }
+  requestAnimationFrame(layoutLabels);
 }
-map.on("zoomend", drawMarkers);
+function layoutLabels() {
+  const nodes = [...document.querySelectorAll(".stop-label")];
+  const items = nodes.map(n => {
+    const r = n.getBoundingClientRect();
+    const force = !!n.closest(".stop")?.classList.contains("force-label");
+    return { id: n.dataset.sid, priority: force ? -1 : +n.dataset.pri || 0, x: r.left - 3, y: r.top - 3, w: r.width + 6, h: r.height + 6, force };
+  });
+  const hidden = pickVisibleLabels(items);
+  nodes.forEach(n => {
+    const force = !!n.closest(".stop")?.classList.contains("force-label");
+    n.classList.toggle("off", !force && hidden.has(n.dataset.sid));
+  });
+}
+function setHot(id, scroll) {
+  hotStopId = id;
+  document.querySelectorAll(".stop-block").forEach(el => el.classList.toggle("hot", !!id && el.dataset.id === id));
+  document.querySelectorAll(".leaflet-marker-pane .stop").forEach(el => {
+    const on = !!id && el.dataset.id === id;
+    el.classList.toggle("hot", on);
+    el.classList.toggle("force-label", on);
+  });
+  if (id && scroll) document.querySelector('.stop-block[data-id="' + CSS.escape(id) + '"]')?.scrollIntoView({ block: "nearest" });
+  layoutLabels();
+}
+map.on("zoomend", () => {
+  const z = map.getZoom();
+  document.querySelectorAll(".stop-label").forEach(n => { n.dataset.pri = labelPriority(n.dataset.end === "1", z); });
+  layoutLabels();
+});
+map.on("moveend", layoutLabels);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const titleCase = s => String(s ?? "").replace(/[A-Za-z0-9]+(?:'[A-Za-z0-9]+)?/g, w => w.charAt(0).toUpperCase() + w.slice(1));
 
 function renderCallouts() {
   const items = [];
@@ -171,7 +269,7 @@ function rebuildLegs(t) {
 }
 function changed(reroute = false) {
   const t = active();
-  if (reroute) { rebuildLegs(t); legCache.delete(t.id); if (t.id === active().id) routeLegs = []; }
+  if (reroute) { shimmer = true; rebuildLegs(t); legCache.delete(t.id); if (t.id === active().id) routeLegs = []; }
   renderSidebar();
   renderCallouts();
   drawAll();
@@ -224,8 +322,9 @@ map.on("click", async e => {
 });
 function setMode(m) {
   clickMode = m;
+  document.body.dataset.mode = m;
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
-  map.getContainer().style.cursor = m === "none" ? "" : "crosshair";
+  document.querySelectorAll(".via-icon").forEach(el => el.classList.toggle("armed", m === "via"));
 }
 document.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
@@ -297,9 +396,17 @@ function cycleColor(t) {
 
 // ---------- search ----------
 let suggestTimer = 0, suggestItems = [], suggestHi = -1, suggestSeq = 0;
+function hidePreview() { previewPin?.remove(); previewPin = null; }
+function showPreview(r) {
+  if (!r) { hidePreview(); return; }
+  if (!previewPin) previewPin = L.circleMarker([r.lat, r.lon], { radius: 7, color: active().color, weight: 2, fillColor: "#111215", fillOpacity: 1, interactive: false }).addTo(map);
+  previewPin.setLatLng([r.lat, r.lon]);
+  previewPin.setStyle({ color: active().color });
+}
 function clearSuggest() {
   suggestSeq++;
   suggestItems = []; suggestHi = -1;
+  hidePreview();
   const ul = $("#results"); ul.innerHTML = ""; ul.style.width = "";
   $("#search").setAttribute("aria-expanded", "false");
   $("#search").removeAttribute("aria-activedescendant");
@@ -324,9 +431,15 @@ function renderSuggest() {
   if (suggestHi >= 0) $("#search").setAttribute("aria-activedescendant", "sug-" + suggestHi);
   ul.querySelectorAll("li[data-i]").forEach(li => {
     li.onmousedown = e => e.preventDefault();
-    li.onmouseenter = () => { suggestHi = +li.dataset.i; ul.querySelectorAll("li").forEach(n => { n.classList.toggle("on", n === li); n.setAttribute("aria-selected", n === li ? "true" : "false"); }); };
+    li.onmouseenter = () => {
+      suggestHi = +li.dataset.i;
+      ul.querySelectorAll("li").forEach(n => { n.classList.toggle("on", n === li); n.setAttribute("aria-selected", n === li ? "true" : "false"); });
+      showPreview(suggestItems[suggestHi]);
+    };
+    li.onmouseleave = () => hidePreview();
     li.onclick = () => pickSuggest(+li.dataset.i);
   });
+  if (suggestHi >= 0) showPreview(suggestItems[suggestHi]);
 }
 async function runSuggest(q, pickFirst = false) {
   q = String(q || "").trim();
@@ -372,11 +485,24 @@ $("#search").addEventListener("keydown", e => {
     else runSuggest($("#search").value, true);
   } else if (e.key === "Escape") clearSuggest();
 });
-$("#searchBtn").onclick = () => { if (suggestHi >= 0) pickSuggest(suggestHi); else runSuggest($("#search").value, true); };
-document.addEventListener("click", e => { if (!$(".search-wrap").contains(e.target)) clearSuggest(); });
+document.addEventListener("click", e => {
+  if (!$(".search-wrap").contains(e.target)) clearSuggest();
+  if ($("#menuWrap") && !$("#menuWrap").contains(e.target)) { $("#menu").hidden = true; $("#menuBtn").setAttribute("aria-expanded", "false"); }
+});
 
 // ---------- sidebar ----------
-const fmtKm = m => m == null ? "–" : (m / 1000).toFixed(0) + " km";
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatRange(start, end) {
+  const p = s => { const [y, m, d] = s.split("-").map(Number); return { y, m, d, mon: MONTHS[m - 1] || "" }; };
+  if (start && !end) { const a = p(start); return a.mon + " " + a.d + ", " + a.y; }
+  if (!start && end) { const b = p(end); return b.mon + " " + b.d + ", " + b.y; }
+  if (!start && !end) return "";
+  const a = p(start), b = p(end);
+  if (a.y === b.y && a.m === b.m) return a.mon + " " + a.d + " – " + b.d;
+  if (a.y === b.y) return a.mon + " " + a.d + " – " + b.mon + " " + b.d;
+  return a.mon + " " + a.d + ", " + a.y + " – " + b.mon + " " + b.d + ", " + b.y;
+}
+const fmtKm = m => m == null ? "–" : Math.round(m / 1000).toLocaleString("en-US") + " km";
 const fmtH = s => s == null ? "" : Math.floor(s / 3600) + "h " + String(Math.round(s % 3600 / 60)).padStart(2, "0") + "m";
 function renderSidebar() {
   const trip = active();
@@ -386,46 +512,56 @@ function renderSidebar() {
     const li = document.createElement("li");
     li.className = "trip-row" + (t.id === trip.id ? " on" : "");
     li.dataset.id = t.id;
+    const range = formatRange(t.dates?.start, t.dates?.end);
     li.innerHTML = '<button type="button" class="swatch" style="background:' + t.color + '" title="Change colour"></button>' +
-      '<input class="trip-name" value="' + esc(t.title) + '" aria-label="Trip name">' +
-      '<button type="button" class="del" title="Delete trip">✕</button>' +
+      '<div class="pill-text"><div class="pill-name">' + esc(t.title) + '</div>' +
+      '<button type="button" class="date-label">' + esc(range || "Add dates") + "</button>" +
       '<div class="dates"><input type="date" class="ds" value="' + esc(t.dates?.start || "") + '" aria-label="Start date">' +
-      '<input type="date" class="de" value="' + esc(t.dates?.end || "") + '" aria-label="End date"></div>';
+      '<input type="date" class="de" value="' + esc(t.dates?.end || "") + '" aria-label="End date"></div></div>' +
+      '<button type="button" class="del" title="Delete trip">×</button>';
     li.querySelector(".swatch").onclick = e => { e.stopPropagation(); cycleColor(t); };
-    const name = li.querySelector(".trip-name");
-    name.onclick = e => e.stopPropagation();
-    name.onchange = e => { t.title = e.target.value; if (t.id === active().id) $("#title").value = t.title; persist(); hooks.emit("trip:changed", active()); };
-    li.querySelector(".del").onclick = e => { e.stopPropagation(); deleteTrip(t.id); };
+    li.querySelector(".date-label").onclick = e => { e.stopPropagation(); li.classList.add("editing"); };
+    li.querySelector(".dates").onclick = e => e.stopPropagation();
     li.querySelector(".ds").onchange = e => setDate(t, "start", e.target.value);
     li.querySelector(".de").onchange = e => setDate(t, "end", e.target.value);
-    li.querySelector(".dates").onclick = e => e.stopPropagation();
+    li.querySelector(".del").onclick = e => { e.stopPropagation(); deleteTrip(t.id); };
+    li.onmouseenter = () => { if (collection.view === "all" && t.id !== active().id) { hoverTripId = t.id; applyPathStyles(); } };
+    li.onmouseleave = () => { if (hoverTripId === t.id) { hoverTripId = null; applyPathStyles(); } };
     li.onclick = () => { if (t.id !== active().id) setActive(t.id, collection.view === "all"); };
     tl.appendChild(li);
   });
   $("#viewAll").classList.toggle("on", collection.view === "all");
   $("#viewAll").textContent = collection.view === "all" ? "Showing all" : "Show all";
+  const viaBtn = $("#viaToggle");
+  if (viaBtn) { viaBtn.classList.toggle("on", showVias); viaBtn.textContent = showVias ? "Route points" : "Route points hidden"; }
 
   const ul = $("#stops"); ul.innerHTML = "";
   const cached = legCache.get(trip.id) || [];
   trip.stops.forEach((s, i) => {
-    const li = document.createElement("li"); li.className = "stop-block"; li.dataset.id = s.id;
-    li.innerHTML = '<div class="stop-row"><span class="drag" title="Drag to reorder">⋮⋮</span><span class="n" style="background:' + trip.color + '">' + (i + 1) + '</span><input value="' + esc(s.name) + '" aria-label="Stop name"><button type="button" title="Remove" data-a="del">✕</button></div>';
+    const li = document.createElement("li"); li.className = "stop-block" + (hotStopId === s.id ? " hot" : ""); li.dataset.id = s.id;
+    li.innerHTML = '<div class="stop-card" style="--c:' + trip.color + '"><span class="drag" title="Drag to reorder"><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="n">' + (i + 1) + '</span><input value="' + esc(s.name) + '" aria-label="Stop name"><button type="button" class="x" title="Remove" data-a="del">×</button></div>';
+    const card = li.querySelector(".stop-card");
+    card.onmouseenter = () => setHot(s.id, false);
+    card.onmouseleave = () => { if (hotStopId === s.id) setHot(null, false); };
+    li.querySelector("input").onclick = e => e.stopPropagation();
     li.querySelector("input").onchange = e => { s.name = e.target.value; changed(false); };
-    li.querySelector("[data-a=del]").onclick = () => { trip.stops.splice(i, 1); changed(true); };
+    li.querySelector("[data-a=del]").onclick = e => { e.stopPropagation(); trip.stops.splice(i, 1); changed(true); };
     if (i < trip.legs.length) {
       const leg = trip.legs[i], rl = cached[i];
-      const lg = document.createElement("div"); lg.className = "leg-row";
-      lg.innerHTML = "<span>" + fmtKm(leg.distance_m) + " · " + fmtH(leg.duration_s) + "</span>" +
-        (leg.via.length ? '<span class="via-count">' + leg.via.length + " route pt" + (leg.via.length > 1 ? "s" : "") + " <button type=\"button\" data-clear>clear</button></span>" : "") +
-        (rl && rl.failed ? '<span class="err">not routed</span>' : "");
-      const c = lg.querySelector("[data-clear]"); if (c) c.onclick = () => { leg.via = []; changed(true); };
+      const lg = document.createElement("div"); lg.className = "leg" + (shimmer ? " shimmer" : "");
+      const pills = showVias ? leg.via.map((v, vi) => '<div class="via-pill"><span>↳ ' + (v.name ? "via " + esc(v.name) : "Route point") + '</span><button type="button" data-vi="' + vi + '" title="Remove route point">×</button></div>').join("") : "";
+      lg.innerHTML = '<div class="leg-rail"></div><div class="leg-stats">' + fmtKm(leg.distance_m) + " · " + fmtH(leg.duration_s) + (rl && rl.failed ? ' <span class="err">not routed</span>' : "") + "</div>" + pills;
+      lg.onmouseenter = () => { hotLegIndex = i; applyPathStyles(); };
+      lg.onmouseleave = () => { if (hotLegIndex === i) { hotLegIndex = null; applyPathStyles(); } };
+      lg.querySelectorAll("[data-vi]").forEach(b => b.onclick = e => { e.stopPropagation(); leg.via.splice(+b.dataset.vi, 1); changed(true); });
       li.appendChild(lg);
     }
     ul.appendChild(li);
   });
   mountSortable();
   const tot = trip.legs.reduce((a, l) => a + (l.distance_m || 0), 0), dur = trip.legs.reduce((a, l) => a + (l.duration_s || 0), 0);
-  $("#totals").textContent = trip.legs.length ? "Total " + fmtKm(tot) + " · " + fmtH(dur) + " driving" : "Add stops by searching or clicking the map.";
+  const n = trip.stops.length;
+  $("#totals").textContent = n ? fmtKm(tot) + " · " + (fmtH(dur) || "–") + " · " + n + (n === 1 ? " stop" : " stops") : "No stops yet";
   $("#coMaster").checked = trip.callouts.enabled !== false;
   const cl = $("#coList"); cl.innerHTML = "";
   trip.callouts.items.forEach((it, i) => {
@@ -449,8 +585,9 @@ function mountSortable() {
   if (!window.Sortable || !$("#stops")) return;
   sorter = window.Sortable.create($("#stops"), {
     handle: ".drag",
-    animation: 150,
+    animation: 180,
     forceFallback: true,
+    fallbackOnBody: true,
     fallbackTolerance: 3,
     draggable: ".stop-block",
     dataIdAttr: "data-id",
@@ -470,6 +607,23 @@ $("#title").onchange = e => { active().title = e.target.value; changed(false); }
 $("#coMaster").onchange = e => { active().callouts.enabled = e.target.checked; changed(false); hooks.emit("callouts:changed", active().callouts); };
 $("#addTrip").onclick = () => addTrip();
 $("#viewAll").onclick = () => setView(collection.view === "all" ? "focus" : "all");
+$("#viaToggle").onclick = () => { showVias = !showVias; renderSidebar(); };
+$("#menuBtn").onclick = e => {
+  e.stopPropagation();
+  $("#menu").hidden = !$("#menu").hidden;
+  $("#menuBtn").setAttribute("aria-expanded", $("#menu").hidden ? "false" : "true");
+};
+$("#menu").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { $("#menu").hidden = true; $("#menuBtn").setAttribute("aria-expanded", "false"); }));
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea")) return;
+  if (e.key === "1") setMode("stop");
+  else if (e.key === "2") setMode("via");
+  else if (e.key === "Escape") { setMode("none"); $("#menu").hidden = true; }
+});
+const ring = $("#cursorRing");
+const mapEl = map.getContainer();
+mapEl.addEventListener("mousemove", e => { ring.style.left = e.clientX + "px"; ring.style.top = e.clientY + "px"; document.body.classList.add("onmap"); });
+mapEl.addEventListener("mouseleave", () => document.body.classList.remove("onmap"));
 
 // ---------- callout add form ----------
 $("#coAdd").onclick = async () => {

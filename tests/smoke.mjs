@@ -41,7 +41,7 @@ await page.evaluate(() => RoadTrip.map.setZoom(12));
 await new Promise(r => setTimeout(r, 300));
 const labeled = await page.evaluate(() => {
   const vias = [...document.querySelectorAll(".leaflet-marker-pane .via")];
-  const labels = [...document.querySelectorAll(".leaflet-marker-pane .stop b")].map(b => b.textContent);
+  const labels = [...document.querySelectorAll(".leaflet-marker-pane .stop b")].filter(b => !b.classList.contains("off")).map(b => b.textContent);
   return { vias: vias.length, viaText: vias.some(v => (v.textContent || "").trim().length > 0), labels: labels.length };
 });
 check(labeled.vias >= 1 && !labeled.viaText && labeled.labels >= 3, "stop names are labeled (" + labeled.labels + "), route point is a dot without text");
@@ -50,6 +50,7 @@ check(labeled.vias >= 1 && !labeled.viaText && labeled.labels >= 3, "stop names 
 const client = await page.createCDPSession();
 await client.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: OUT });
 for (const f of fs.readdirSync(OUT)) if (f.endsWith(".json")) fs.unlinkSync(OUT + f);
+await page.click("#menuBtn");
 await page.click("#exportBtn");
 await new Promise(r => setTimeout(r, 2000));
 const dl = fs.readdirSync(OUT).find(f => f.endsWith(".roadtrip.json"));
@@ -132,14 +133,14 @@ check(colors.length >= 2, "both trips drawn in their own colours: " + colors.joi
 await page.screenshot({ path: OUT + "multi-trip.png" });
 
 await page.evaluate(() => RoadTrip.map.setZoom(11));
-await new Promise(r => setTimeout(r, 400));
+await new Promise(r => setTimeout(r, 700));
 const high = await page.evaluate(() => ({
-  labels: [...document.querySelectorAll(".leaflet-marker-pane .stop b")].map(b => b.textContent),
+  labels: [...document.querySelectorAll(".leaflet-marker-pane .stop b")].filter(b => !b.classList.contains("off")).map(b => b.textContent),
   viaText: [...document.querySelectorAll(".leaflet-marker-pane .via")].some(v => (v.textContent || "").trim().length > 0)
 }));
 await page.evaluate(() => RoadTrip.map.setZoom(4));
-await new Promise(r => setTimeout(r, 400));
-const low = await page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane .stop b")].map(b => b.textContent));
+await new Promise(r => setTimeout(r, 700));
+const low = await page.evaluate(() => [...document.querySelectorAll(".leaflet-marker-pane .stop b")].filter(b => !b.classList.contains("off")).map(b => b.textContent));
 check(high.labels.length > low.length && low.length >= 2 && !high.viaText, "zoom 11 labels " + high.labels.length + " stops, zoom 4 labels " + low.length + ", route points have no text");
 
 await page.evaluate(() => {

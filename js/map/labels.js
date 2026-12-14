@@ -7,6 +7,19 @@ export function labelFontPx(zoom) {
   return 11;
 }
 
+// boxes: {id, priority, x, y, w, h, force}. Lower priority wins. Hovered labels (force) always stay.
+export function pickVisibleLabels(items) {
+  const hidden = new Set();
+  const kept = [];
+  const ordered = [...items].sort((a, b) => (a.priority - b.priority) || (a.x - b.x));
+  const hit = (a, b) => !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+  for (const it of ordered) {
+    if (it.force || !kept.some(k => hit(k, it))) kept.push(it);
+    else hidden.add(it.id);
+  }
+  return hidden;
+}
+
 export function labeledStopIndexes(count, zoom) {
   if (count <= 0) return [];
   const cap = zoom >= 9 ? count : zoom >= 7 ? Math.min(count, 8) : zoom >= 5 ? Math.min(count, 4) : Math.min(count, 2);

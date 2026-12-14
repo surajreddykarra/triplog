@@ -2,7 +2,7 @@
 // A file is a collection of trips. A legacy single-trip file is still accepted and wrapped.
 export const FORMAT = "roadtrip-map";
 export const VERSION = 2;
-export const PALETTE = ["#e3b23c", "#7fc6ff", "#5fd38d", "#ff6b5b", "#c79bff", "#f2a65a", "#ff8ad4", "#9ad1d4"];
+export const PALETTE = ["#F59E0B", "#10B981", "#38BDF8", "#FB7185", "#A78BFA"];
 
 let _n = 0;
 export const newId = (p = "id") => p + "_" + Date.now().toString(36) + (_n++).toString(36);
@@ -128,7 +128,7 @@ export function buildLegs(stops, prevByKey, strict = false) {
     const from = stops[i].id, to = stops[i + 1].id, prev = prevByKey.get(from + ">" + to);
     const leg = { from, to, via: [] };
     if (prev) {
-      leg.via = (prev.via || []).map((v, j) => { const p = latlon(v, "legs[" + i + "].via[" + j + "]"); if (v.note) p.note = String(v.note); return p; });
+      leg.via = (prev.via || []).map((v, j) => { const p = latlon(v, "legs[" + i + "].via[" + j + "]"); if (v.note) p.note = String(v.note); if (v.name) p.name = String(v.name); return p; });
       if (prev.geometry && prev.geometry.polyline) leg.geometry = { ...prev.geometry };
       if (prev.distance_m != null) leg.distance_m = prev.distance_m;
       if (prev.duration_s != null) leg.duration_s = prev.duration_s;

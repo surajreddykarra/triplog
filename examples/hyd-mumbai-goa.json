@@ -8,7 +8,7 @@
     {
       "id": "west-2026",
       "title": "Hyderabad → Mumbai → Goa",
-      "color": "#e3b23c",
+      "color": "#F59E0B",
       "dates": { "start": "2026-01-10", "end": "2026-01-18" },
       "stops": [
         { "id": "hyd", "name": "Hyderabad", "lat": 17.385, "lon": 78.4867 },
@@ -67,7 +67,7 @@
     {
       "id": "rajasthan-2019",
       "title": "Delhi → Udaipur",
-      "color": "#7fc6ff",
+      "color": "#38BDF8",
       "dates": { "start": "2019-11-02", "end": "2019-11-09" },
       "stops": [
         { "id": "del", "name": "Delhi", "lat": 28.6139, "lon": 77.209 },

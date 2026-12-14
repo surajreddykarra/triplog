@@ -42,7 +42,7 @@ Full example: [examples/hyd-mumbai-goa.json](examples/hyd-mumbai-goa.json) (two 
   "distance_m": 706278, "duration_s": 32000,
   "geometry": { "key": "...", "polyline": "encoded..." } }
 ```
-- `via` = **route points**: ordered points the route must pass through, so the line follows the road actually taken. Leave empty to let the router choose. They are drawn as small dots, without a name.
+- `via` = **route points**: ordered points the route must pass through, so the line follows the road actually taken. Leave empty to let the router choose. They are drawn as small hollow dots, without a number. Optional `name` is shown in the sidebar as “via …”; omit it and the row reads “Route point”. Older files without `name` still load.
 - `distance_m`, `duration_s`, `geometry` are **written by the app** (route cache). Agents can omit them. `geometry.polyline` is a Google encoded polyline (precision 5); `geometry.key` fingerprints stops+via+router, and the app re-routes automatically when it no longer matches.
 - If `from`/`to` are omitted, legs are matched to stops by position.
 
